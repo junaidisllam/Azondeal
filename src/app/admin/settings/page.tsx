@@ -11,7 +11,11 @@ import {
   RefreshCcw, 
   CheckCircle2, 
   AlertCircle,
-  FolderOpen
+  FolderOpen,
+  ExternalLink,
+  Copy,
+  Check,
+  Link2
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 
@@ -49,6 +53,14 @@ export default function AdminSettings() {
   const [wootId, setWootId] = useState('')
   const [headerScripts, setHeaderScripts] = useState('')
   const [footerScripts, setFooterScripts] = useState('')
+  const [bridgeRedirectUrl, setBridgeRedirectUrl] = useState('')
+  const [bridgeRedirectTitle, setBridgeRedirectTitle] = useState('')
+  const [initialBridgeSettings, setInitialBridgeSettings] = useState({
+    bridge_redirect_url: '',
+    bridge_redirect_title: '',
+  })
+  const [savingBridge, setSavingBridge] = useState(false)
+  const [copiedGoUrl, setCopiedGoUrl] = useState(false)
 
   // Initial settings state to detect changes
   const [initialSettings, setInitialSettings] = useState({
@@ -98,6 +110,14 @@ export default function AdminSettings() {
 
       setHeaderScripts(data.header_scripts || '')
       setFooterScripts(data.footer_scripts || '')
+      const bridgeUrl = data.bridge_redirect_url || ''
+      const bridgeTitle = data.bridge_redirect_title || ''
+      setBridgeRedirectUrl(bridgeUrl)
+      setBridgeRedirectTitle(bridgeTitle)
+      setInitialBridgeSettings({
+        bridge_redirect_url: bridgeUrl,
+        bridge_redirect_title: bridgeTitle,
+      })
     } catch (err) {
       console.error('Failed to fetch settings', err)
     } finally {
@@ -156,6 +176,52 @@ export default function AdminSettings() {
       setSaving(false)
       setTimeout(() => setMessage(null), 3000)
     }
+  }
+
+  const isBridgeDirty =
+    bridgeRedirectUrl !== initialBridgeSettings.bridge_redirect_url ||
+    bridgeRedirectTitle !== initialBridgeSettings.bridge_redirect_title
+
+  const handleSaveBridgeSettings = async () => {
+    const trimmedUrl = bridgeRedirectUrl.trim()
+    if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
+      setMessage({ type: 'error', text: 'Please enter a valid URL starting with https:// or http://' })
+      setTimeout(() => setMessage(null), 3500)
+      return
+    }
+
+    setSavingBridge(true)
+    try {
+      const settingsMap = {
+        bridge_redirect_url: trimmedUrl,
+        bridge_redirect_title: bridgeRedirectTitle.trim(),
+      }
+      const res = await fetch('/api/admin/app_settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: settingsMap })
+      })
+      if (res.ok) {
+        setBridgeRedirectUrl(trimmedUrl)
+        setBridgeRedirectTitle(bridgeRedirectTitle.trim())
+        setInitialBridgeSettings(settingsMap)
+        setMessage({ type: 'success', text: 'Redirect link saved successfully!' })
+      } else {
+        setMessage({ type: 'error', text: 'Failed to save redirect link' })
+      }
+    } catch (err) {
+      setMessage({ type: 'error', text: 'An error occurred saving redirect link' })
+    } finally {
+      setSavingBridge(false)
+      setTimeout(() => setMessage(null), 3000)
+    }
+  }
+
+  const handleCopyGoUrl = () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://azondeal.com'
+    navigator.clipboard.writeText(`${origin}/go`)
+    setCopiedGoUrl(true)
+    setTimeout(() => setCopiedGoUrl(false), 2000)
   }
 
   const handleExport = async () => {
@@ -444,6 +510,108 @@ export default function AdminSettings() {
                       </div>
                     )
                   })}
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.03 }}
+        >
+          <Card className="border-none shadow-sm rounded-[32px] overflow-hidden border border-zinc-100">
+            <CardBody className="p-0">
+              <div className="bg-zinc-50 px-8 py-6 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm text-primary">
+                    <Link2 size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-zinc-900 uppercase tracking-wider text-sm">External Traffic Redirect (/go)</h3>
+                    <p className="text-[11px] text-zinc-400 font-bold">Share azondeal.com/go on YouTube, Facebook, or blogs to route traffic via Azon Deal</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="flat"
+                    className="h-11 px-4 font-bold rounded-xl bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100"
+                    onPress={() => window.open('/go', '_blank', 'noopener,noreferrer')}
+                    startContent={<ExternalLink size={15} />}
+                  >
+                    Preview /go
+                  </Button>
+                  <Button
+                    color={isBridgeDirty ? "primary" : "default"}
+                    disabled={!isBridgeDirty}
+                    className={`h-11 px-6 font-bold rounded-xl shadow-lg transition-all duration-300 ${
+                      isBridgeDirty
+                        ? 'shadow-primary/25 bg-primary text-white'
+                        : 'bg-zinc-100 text-zinc-400 cursor-not-allowed shadow-none'
+                    }`}
+                    isLoading={savingBridge}
+                    onPress={handleSaveBridgeSettings}
+                    startContent={!savingBridge && <Save size={16} />}
+                  >
+                    {savingBridge ? 'Saving...' : 'Save Redirect Link'}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="p-8 space-y-6">
+                <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-orange-600 block">Your Shareable Bridge Page URL</span>
+                    <code className="text-sm font-bold text-zinc-900 break-all">
+                      {typeof window !== 'undefined' ? `${window.location.origin}/go` : 'https://azondeal.com/go'}
+                    </code>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="flat"
+                    className="bg-white border border-orange-200 text-zinc-800 font-bold rounded-xl shrink-0"
+                    onPress={handleCopyGoUrl}
+                    startContent={copiedGoUrl ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                  >
+                    {copiedGoUrl ? 'Copied!' : 'Copy /go Link'}
+                  </Button>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-xs font-black uppercase text-zinc-700 tracking-tight block mb-1.5">
+                      Destination Amazon Affiliate URL
+                    </label>
+                    <Input
+                      type="url"
+                      placeholder="https://www.amazon.com/dp/B0...?tag=azondeal-20"
+                      value={bridgeRedirectUrl}
+                      onChange={(e) => setBridgeRedirectUrl(e.target.value)}
+                      classNames={{
+                        inputWrapper: "h-12 bg-zinc-50 border-zinc-200 hover:border-zinc-300 focus-within:!border-primary rounded-xl shadow-sm"
+                      }}
+                    />
+                    <p className="text-[11px] text-zinc-400 font-medium mt-1.5">
+                      Visitors entering <span className="font-bold text-zinc-600">/go</span> will see an Azon Deal verification card and be sent to this link with <span className="font-bold text-zinc-600">azondeal.com</span> as the referrer.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-black uppercase text-zinc-700 tracking-tight block mb-1.5">
+                      Deal / Offer Headline (Optional)
+                    </label>
+                    <Input
+                      type="text"
+                      placeholder="Exclusive Verified Amazon Deal"
+                      value={bridgeRedirectTitle}
+                      onChange={(e) => setBridgeRedirectTitle(e.target.value)}
+                      classNames={{
+                        inputWrapper: "h-11 bg-zinc-50 border-zinc-200 hover:border-zinc-300 focus-within:!border-primary rounded-xl shadow-sm"
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
             </CardBody>
