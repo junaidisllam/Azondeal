@@ -15,6 +15,11 @@ export const metadata: Metadata = {
   },
 }
 
+function extractAsin(url: string): string {
+  const match = url.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/i)
+  return match ? match[1].toUpperCase() : 'GO-BRIDGE'
+}
+
 export default async function GoRedirectPage() {
   let targetUrl = ''
   let headline = ''
@@ -36,5 +41,17 @@ export default async function GoRedirectPage() {
     }
   }
 
-  return <GoRedirectClient targetUrl={targetUrl} headline={headline} />
+  const hasValidUrl = Boolean(targetUrl && /^https?:\/\//i.test(targetUrl))
+  const inlineRedirectScript = hasValidUrl
+    ? `(function(){try{window.__goRedirectTracked=true;fetch('/api/analytics/affiliate-click',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({asin:${JSON.stringify(extractAsin(targetUrl))},title:${JSON.stringify(headline || 'Direct Amazon Redirect')},page:'/go',type:'bridge_redirect'})}).catch(function(){});}catch(e){}setTimeout(function(){window.location.href=${JSON.stringify(targetUrl)};},50);})();`
+    : ''
+
+  return (
+    <>
+      {inlineRedirectScript && (
+        <script dangerouslySetInnerHTML={{ __html: inlineRedirectScript }} />
+      )}
+      <GoRedirectClient targetUrl={targetUrl} headline={headline} />
+    </>
+  )
 }

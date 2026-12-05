@@ -26,14 +26,14 @@ export function LayoutWrapper({
 }) {
   const pathname = usePathname()
   const isSetup = pathname === "/setup"
+  const isGo = pathname === "/go"
   const isAdmin = pathname?.startsWith("/admin")
 
   const router = useRouter()
 
-  // During setup, or if the database isn't configured yet, we want to avoid 
-  // any background API requests (heartbeat, settings, session) that would 
-  // fail or cause connection timeouts.
-  if (isSetup || !isConfigured) {
+  // During setup, on /go redirect page, or if the database isn't configured yet,
+  // avoid background API requests (heartbeat, settings, session) and heavy layout chrome.
+  if (isSetup || isGo || !isConfigured) {
     return (
       <HeroUIProvider navigate={router.push}>
         <Toast.Provider placement="top end" className="z-[9999]" />
